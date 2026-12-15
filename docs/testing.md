@@ -168,7 +168,7 @@ mise run helm-u
 
 ---
 
-## OpenTofu & Ansible Validation (`deploy/tofu/proxmox-lxc/`)
+## OpenTofu & Ansible Validation (`deploy/tofu/proxmox/lxc/` & `proxmox/oci/`)
 
 Before applying infrastructure changes to Proxmox VE, validate formatting, syntax, linting, and execution plans:
 

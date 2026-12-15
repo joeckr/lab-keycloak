@@ -8,7 +8,8 @@
 |---|---|---|
 | **Podman / Docker Compose** | [`compose.yml`](../compose.yml) | Local workstation / container runtime |
 | **Helm Chart** | [`deploy/helm/`](../deploy/helm/) | Kubernetes clusters (and OCI chart source for Quadlet `.kube`) |
-| **OpenTofu + Ansible (Proxmox LXC)** | [`deploy/tofu/proxmox-lxc/`](../deploy/tofu/proxmox-lxc/) | Self-contained, OCI-publishable Proxmox LXC module with bundled Ansible (`ansible/`) |
+| **OpenTofu + Ansible (Proxmox LXC)** | [`deploy/tofu/proxmox/lxc/`](../deploy/tofu/proxmox/lxc/) | Self-contained, OCI-publishable Proxmox LXC module with bundled Ansible (`ansible/`) |
+| **OpenTofu (Proxmox Native OCI)** | [`deploy/tofu/proxmox/oci/`](../deploy/tofu/proxmox/oci/) | Experimental Proxmox VE 9.1+ native OCI-to-LXC (no Ansible/Podman; single Keycloak container image) |
 
 ---
 
@@ -74,13 +75,13 @@ For full cluster validation steps, see [Testing & Validation](testing.md).
 
 ## 3. Proxmox VE LXC via OpenTofu + Ansible + Quadlet `.kube`
 
-Rather than maintaining a duplicate container definition, [`deploy/tofu/proxmox-lxc/ansible/playbook.yml`](../deploy/tofu/proxmox-lxc/ansible/playbook.yml) is bundled inside the OpenTofu module so the module can be published as a self-contained OCI artifact to GHCR. It builds local chart dependencies when needed, renders `helm_chart_ref` (either `oci://ghcr.io/joeckr/charts/lab-keycloak` or `../../helm` locally) on the control node with `httpRoute.enabled=false` and `ingress.enabled=false`, maps `app_secrets` to Keycloak and PostgreSQL secrets, and deploys it as a native **Podman Quadlet `.kube` unit** (`/etc/containers/systemd/keycloak.kube` + `0600` `/etc/containers/systemd/keycloak.yaml`) on the LXC host exposing port `8080:8080`.
+Rather than maintaining a duplicate container definition, [`deploy/tofu/proxmox/lxc/ansible/playbook.yml`](../deploy/tofu/proxmox/lxc/ansible/playbook.yml) is bundled inside the OpenTofu module so the module can be published as a self-contained OCI artifact to GHCR (`oci://ghcr.io/joeckr/tofu/proxmox/lxc/lab-keycloak`). It builds local chart dependencies when needed, renders `helm_chart_ref` (either `oci://ghcr.io/joeckr/charts/lab-keycloak` or `../../../helm` locally) on the control node with `httpRoute.enabled=false` and `ingress.enabled=false`, maps `app_secrets` to Keycloak and PostgreSQL secrets, and deploys it as a native **Podman Quadlet `.kube` unit** (`/etc/containers/systemd/keycloak.kube` + `0600` `/etc/containers/systemd/keycloak.yaml`) on the LXC host exposing port `8080:8080`.
 
-[`deploy/tofu/proxmox-lxc/`](../deploy/tofu/proxmox-lxc/) provisions the unprivileged Proxmox LXC (defaults: 2 vCPU, 2048 MiB RAM, 1024 MiB swap, 16 GiB disk) and invokes the Ansible playbook automatically via the `ansible/ansible` provider:
+[`deploy/tofu/proxmox/lxc/`](../deploy/tofu/proxmox/lxc/) provisions the unprivileged Proxmox LXC (defaults: 2 vCPU, 2048 MiB RAM, 1024 MiB swap, 16 GiB disk) and invokes the Ansible playbook automatically via the `ansible/ansible` provider:
 
 ```sh
 # 1. Copy example variables and customize
-cp deploy/tofu/proxmox-lxc/terraform.tfvars.example deploy/tofu/proxmox-lxc/terraform.tfvars
+cp deploy/tofu/proxmox/lxc/terraform.tfvars.example deploy/tofu/proxmox/lxc/terraform.tfvars
 
 # 2. Export Proxmox API credentials
 export PROXMOX_VE_API_TOKEN="user@pam!token-id=token-secret"
@@ -98,10 +99,12 @@ mise run tofu-destroy
 You can also run the bundled Ansible playbook standalone against any existing Linux host or LXC:
 
 ```sh
-cp deploy/tofu/proxmox-lxc/ansible/inventory.example.yml deploy/tofu/proxmox-lxc/ansible/inventory.yml
+cp deploy/tofu/proxmox/lxc/ansible/inventory.example.yml deploy/tofu/proxmox/lxc/ansible/inventory.yml
 mise run ansible-check
 mise run ansible-deploy
 ```
+
+For experimental single-container deployment directly on **Proxmox VE 9.1+** without Ansible or Podman, see [`deploy/tofu/proxmox/oci/`](../deploy/tofu/proxmox/oci/) (`mise run tofu-test proxmox/oci`, published to `oci://ghcr.io/joeckr/tofu/proxmox/oci/lab-keycloak`).
 
 See [`docs/gitops.md`](gitops.md) for running both Helm and OpenTofu/Ansible under Flux CD with External Secrets Operator.
 
@@ -115,8 +118,10 @@ To add another deployment method (e.g., another OpenTofu target, Kustomize overl
 deploy/
 ├── helm/
 ├── tofu/
-│   └── proxmox-lxc/
-│       └── ansible/
+│   └── proxmox/
+│       ├── lxc/
+│       │   └── ansible/
+│       └── oci/
 └── <new-method>/
 ```
 
