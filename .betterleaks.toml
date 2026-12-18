@@ -1,0 +1,8 @@
+# The public Keycloak image tag is not an API key.
+filter = '''
+finding["rule_id"] == "generic-api-key" &&
+finding["secret"] == "26.8.3-debian13"
+'''
+
+[extend]
+useDefault = true
