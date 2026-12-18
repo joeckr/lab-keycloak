@@ -54,15 +54,15 @@
                 | combine(
                   {
                     'db': {
-                      'secret': {
-                        'create': true,
+                      'auth': {
                         'existingSecret': '',
-                        'data': {
-                          'POSTGRES_PASSWORD': resolved_app_secrets.get(
-                            'POSTGRES_PASSWORD',
-                            resolved_app_secrets.get('KC_DB_PASSWORD')
-                          )
-                        }
+                        'password': resolved_app_secrets.get(
+                          'POSTGRES_PASSWORD',
+                          resolved_app_secrets.get('KC_DB_PASSWORD')
+                        )
+                      },
+                      'secret': {
+                        'create': true
                       }
                     }
                   }
@@ -94,8 +94,10 @@
               {{
                 [
                   'helm', 'template', service_name, helm_chart_ref,
-                  '--set', 'httpRoute.enabled=false',
-                  '--set', 'ingress.enabled=false'
+                  '--set', 'keycloak.httpRoute.enabled=false',
+                  '--set', 'keycloak.ingress.enabled=false',
+                  '--set', 'db.workloadType=Deployment',
+                  '--set', 'keycloak.database.hostname=keycloak-db-pod'
                 ] + (
                   ['--version', helm_chart_version]
                   if (helm_chart_version is defined and (helm_chart_version | string | length) > 0)

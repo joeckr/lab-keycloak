@@ -22,7 +22,7 @@ Under the Kubernetes **Pod Security Admission (PSA)** `restricted` profile and m
 
 | Security Dimension | Restricted Standard Requirement | Implementation in This Repo |
 |---|---|---|
-| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Unprivileged container images (`quay.io/keycloak/keycloak`, `ghcr.io/joeckr/postgres`) + `runAsNonRoot: true` |
+| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Unprivileged container images (`dhi.io/keycloak`, `dhi.io/postgres:18.7-debian13` UID/GID `70:70` with `readOnlyRootFilesystem: true`) + `runAsNonRoot: true` |
 | **Group Permissions** | GID 0 (`root` group) with `g+rwX` | Configured for arbitrary UIDs and group 0 / `fsGroup: 1031` compatibility |
 | **Capabilities** | Must drop `ALL` capabilities | `capabilities.drop: ["ALL"]` in Helm chart (`deploy/helm/`) |
 | **Privilege Escalation** | Prohibited (`allowPrivilegeEscalation: false`) | Configured in Helm `securityContext` |
@@ -35,7 +35,7 @@ Under the Kubernetes **Pod Security Admission (PSA)** `restricted` profile and m
 
 ## Proxmox LXC Security Defaults
 
-The OpenTofu configurations in [`deploy/tofu/proxmox/lxc/`](../deploy/tofu/proxmox/lxc/) and [`deploy/tofu/proxmox/oci/`](../deploy/tofu/proxmox/oci/) follow least-privilege defaults:
+The OpenTofu configurations in [`deploy/tofu/proxmox/quadlets/`](../deploy/tofu/proxmox/quadlets/) and [`deploy/tofu/proxmox/oci/`](../deploy/tofu/proxmox/oci/) follow least-privilege defaults:
 
 - **Unprivileged Containers**: `unprivileged = true` by default so container UIDs are mapped to unprivileged host UIDs.
 - **No Committed Credentials**: Authentication uses the `PROXMOX_VE_API_TOKEN` environment variable (or Flux ESO `varsFrom`) rather than storing secrets in `*.tfvars` files (which are gitignored).

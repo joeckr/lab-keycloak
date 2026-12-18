@@ -3,7 +3,7 @@
 `lab-keycloak` is designed so **Flux CD** acts as the single GitOps operator for both deployment targets:
 
 - **Kubernetes (`deploy/helm/`)** — Reconciled via Flux `HelmRelease`.
-- **Proxmox VE LXC (`deploy/tofu/proxmox/lxc/` with bundled `ansible/` rendering `helm_chart_ref` to a Quadlet `.kube` unit)** — Published as an OCI module artifact to GHCR (`oci://ghcr.io/joeckr/tofu/proxmox/lxc/lab-keycloak`) and reconciled via Flux [`tofu-controller`](https://github.com/flux-iac/tofu-controller) using an Ansible + Helm `tf-runner` image. (An experimental Proxmox VE 9.1+ native OCI target is also available at `deploy/tofu/proxmox/oci/` / `oci://ghcr.io/joeckr/tofu/proxmox/oci/lab-keycloak`.)
+- **Proxmox VE LXC (`deploy/tofu/proxmox/quadlets/` with bundled `ansible/` rendering `helm_chart_ref` to a Quadlet `.kube` unit)** — Published as an OCI module artifact to GHCR (`oci://ghcr.io/joeckr/tofu/proxmox/quadlets/lab-keycloak`) and reconciled via Flux [`tofu-controller`](https://github.com/flux-iac/tofu-controller) using an Ansible + Helm `tf-runner` image. (An experimental Proxmox VE 9.1+ native OCI target is also available at `deploy/tofu/proxmox/oci/` / `oci://ghcr.io/joeckr/tofu/proxmox/oci/lab-keycloak`.)
 - **Secrets (Both Targets)** — Synced from your secret store into Kubernetes `Secret` objects by **External Secrets Operator (ESO)** and injected into Helm and OpenTofu/Ansible without committing credentials to Git.
 
 ```text
@@ -25,7 +25,7 @@ Create `ExternalSecret` resources in your Flux cluster repo to materialize Kuber
 1. **Proxmox API token** (`proxmox-credentials`) — contains key `proxmox_api_token` (or `PROXMOX_VE_API_TOKEN`).
 2. **SSH private key** (`keycloak-ssh-key`) — contains key `id_ed25519` (mounted as a file into the `tofu-controller` runner pod).
 3. **Application secrets** (`keycloak-secrets`) — contains `KC_BOOTSTRAP_ADMIN_PASSWORD`, `KC_DB_PASSWORD`, and (for the embedded database) `POSTGRES_PASSWORD`:
-   - Used directly by Helm on Kubernetes via `secret.existingSecret: keycloak-secrets` and `db.secret.existingSecret: keycloak-secrets`.
+   - Used directly by Helm on Kubernetes via `secret.existingSecret: keycloak-secrets` and `db.auth.existingSecret: keycloak-secrets`.
    - Passed to OpenTofu as a JSON-encoded map in key `app_secrets` (`KC_BOOTSTRAP_ADMIN_PASSWORD` and `KC_DB_PASSWORD` / `POSTGRES_PASSWORD`) so Ansible renders them into both the Keycloak and PostgreSQL Helm `Secret`s inside `/etc/containers/systemd/keycloak.yaml` (`0600`, `no_log: true`) consumed by Podman Quadlet `.kube`.
 
 Example `ExternalSecret` for `app_secrets` (JSON map for `tofu-controller` `varsFrom`):
@@ -63,18 +63,18 @@ spec:
 
 ## 2. Reconciling Proxmox LXC + Quadlet via Flux `tofu-controller`
 
-Point a Flux `Terraform` custom resource at `./deploy/tofu/proxmox/lxc` using an Ansible-enabled `tf-runner` image:
+Point a Flux `Terraform` custom resource at `./deploy/tofu/proxmox/quadlets` using an Ansible-enabled `tf-runner` image:
 
 ```yaml
 apiVersion: infra.contrib.fluxcd.io/v1alpha2
 kind: Terraform
 metadata:
-  name: keycloak-lxc
+  name: keycloak-quadlets
   namespace: flux-system
 spec:
   interval: 15m
   approvePlan: auto
-  path: ./deploy/tofu/proxmox/lxc
+  path: ./deploy/tofu/proxmox/quadlets
   sourceRef:
     kind: GitRepository
     name: lab-keycloak
@@ -163,7 +163,8 @@ spec:
       create: false
       existingSecret: keycloak-secrets
     db:
+      auth:
+        existingSecret: keycloak-secrets
       secret:
         create: false
-        existingSecret: keycloak-secrets
 ```
