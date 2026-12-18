@@ -63,6 +63,7 @@ helm template test deploy/helm/ \
   --set keycloak.database.hostname=keycloak-db-pod \
   --set keycloak.httpRoute.enabled=false \
   --set keycloak.ingress.enabled=false \
+  | sed 's/^kind: StatefulSet$/kind: Deployment/' \
   > rendered.yaml
 podman play kube rendered.yaml --publish-all
 """
