@@ -11,6 +11,8 @@ secret:
 keycloak:
   fullnameOverride: keycloak
   replicas: 1
+  # Required when pulling from dhi.io or a private registry
+  imagePullSecrets: []
 
   command:
     - "/opt/keycloak/bin/kc.sh"
@@ -111,6 +113,7 @@ db:
     repository: dhi.io/postgres
     tag: "18.7-debian13"
     pullPolicy: IfNotPresent
+  imagePullSecrets: []
   auth:
     database: keycloak
     username: keycloak
