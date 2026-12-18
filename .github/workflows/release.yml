@@ -9,7 +9,9 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: joeckr/ci-templates/.github/workflows/semantic.yml@1c6283577ea8eabcda150cb4f2a9749b3c610b1d  # v1.24.1
+    uses: joeckr/ci-templates/.github/workflows/semantic.yml@9a23f12f3f03799869346584899266c7708e7506  # v1.27.0
+    with:
+      chart-path: 'deploy/helm'
 
   helm:
     needs: [release]
@@ -17,6 +19,39 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: joeckr/ci-templates/.github/workflows/push-helm-ghcr.yml@1c6283577ea8eabcda150cb4f2a9749b3c610b1d  # v1.24.1
+    uses: joeckr/ci-templates/.github/workflows/push-helm-ghcr.yml@9a23f12f3f03799869346584899266c7708e7506  # v1.27.0
     with:
-      charts-dir: 'chart'
+      charts-dir: 'deploy/helm'
+    secrets:
+      dhi-username: ${{ secrets.DHI_USERNAME }}
+      dhi-token: ${{ secrets.DHI_TOKEN }}
+
+  tofu-proxmox-quadlets:
+    needs: [release]
+    if: needs.release.outputs.released == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      packages: write
+    uses: joeckr/ci-templates/.github/workflows/push-tofu-ghcr.yml@9a23f12f3f03799869346584899266c7708e7506  # v1.27.0
+    with:
+      platform: 'proxmox'
+      subpath: 'quadlets'
+      module-path: 'deploy/tofu/proxmox/quadlets'
+      module-name: 'keycloak'
+      oras-version: '1.4.0'
+      version: ${{ needs.release.outputs.version }}
+
+  tofu-proxmox-oci:
+    needs: [release]
+    if: needs.release.outputs.released == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      packages: write
+    uses: joeckr/ci-templates/.github/workflows/push-tofu-ghcr.yml@9a23f12f3f03799869346584899266c7708e7506  # v1.27.0
+    with:
+      platform: 'proxmox'
+      subpath: 'oci'
+      module-path: 'deploy/tofu/proxmox/oci'
+      module-name: 'keycloak'
+      oras-version: '1.4.0'
+      version: ${{ needs.release.outputs.version }}

@@ -1,0 +1,10 @@
+# Scoped Trivy config ignores for lab-keycloak
+misconfigurations:
+  - id: KSV-0014
+    paths:
+      - helm/templates/deployment.yaml
+    statement: >-
+      Keycloak requires writable runtime directories (/opt/keycloak/data, /opt/keycloak/conf, /tmp)
+      that are not mounted as separate volumes; workload remains hardened under Kubernetes Restricted PSS
+      (non-root, drop ALL capabilities, allowPrivilegeEscalation=false, RuntimeDefault seccomp,
+      automountServiceAccountToken=false).

@@ -1,0 +1,135 @@
+# Shared Keycloak Secret (referenced by keycloak.database.existingSecret and keycloak.extraEnv).
+# Set create: false and provide existingSecret when managing secrets externally (e.g., External Secrets Operator).
+secret:
+  create: true
+  existingSecret: ""
+  data:
+    KC_BOOTSTRAP_ADMIN_PASSWORD: "changeme"  # betterleaks:allow
+    KC_DB_PASSWORD: "changeme"  # betterleaks:allow
+
+# Overrides for Docker Hardened Images (DHI) Keycloak Helm chart (oci://dhi.io/keycloak-chart)
+keycloak:
+  fullnameOverride: keycloak
+  replicas: 1
+  # Required when pulling from dhi.io or a private registry
+  imagePullSecrets: []
+
+  command:
+    - "/opt/keycloak/bin/kc.sh"
+    - "start"
+
+  serviceAccount:
+    create: true
+    automountServiceAccountToken: false
+
+  podSecurityContext:
+    runAsNonRoot: true
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    runAsUser: 65532
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  http:
+    relativePath: "/"
+
+  proxy:
+    enabled: true
+    mode: xforwarded
+    http:
+      enabled: true
+
+  health:
+    enabled: true
+
+  database:
+    vendor: postgres
+    hostname: keycloak-db
+    port: 5432
+    database: keycloak
+    username: keycloak
+    existingSecret: keycloak-secret
+    existingSecretKey: KC_DB_PASSWORD
+
+  extraEnv: |
+    - name: KC_HOSTNAME
+      value: "https://keycloak.joeckr.dev"
+    - name: KC_BOOTSTRAP_ADMIN_USERNAME
+      value: "admin"
+    - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: keycloak-secret
+          key: KC_BOOTSTRAP_ADMIN_PASSWORD
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2
+      memory: 2Gi
+
+  tolerations:
+    - key: "node-role.kubernetes.io/control-plane"
+      operator: "Exists"
+      effect: "NoSchedule"
+    - key: "node-role.kubernetes.io/master"
+      operator: "Exists"
+      effect: "NoSchedule"
+
+  httpRoute:
+    enabled: true
+    servicePort: 80
+    parentRefs:
+      - name: traefik-gateway
+        namespace: gateway
+        sectionName: web
+    hostnames:
+      - "keycloak.joeckr.dev"
+
+  ingress:
+    enabled: false
+    ingressClassName: "nginx"
+    rules:
+      - host: "keycloak.joeckr.dev"
+        paths:
+          - path: /
+            pathType: Prefix
+
+# PostgreSQL backend using oci://ghcr.io/joeckr/charts/postgres (DHI PostgreSQL)
+db:
+  enabled: true
+  fullnameOverride: keycloak-db
+  # Use StatefulSet on Kubernetes; override to Deployment for podman play kube / Quadlet
+  workloadType: StatefulSet
+  image:
+    repository: dhi.io/postgres
+    tag: "18.7-debian13"
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  auth:
+    database: keycloak
+    username: keycloak
+    existingSecret: ""
+    secretKeys:
+      passwordKey: "POSTGRES_PASSWORD"  # betterleaks:allow
+    password: "changeme"  # betterleaks:allow
+  secret:
+    create: true
+  service:
+    type: ClusterIP
+    port: 5432
+  persistence:
+    enabled: true
+    mountPath: /var/lib/postgresql
+    size: 10Gi
+    accessModes:
+      - ReadWriteOnce
+    storageClass: ""

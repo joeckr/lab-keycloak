@@ -1,0 +1,9 @@
+dependencies:
+- name: keycloak-chart
+  repository: oci://dhi.io
+  version: 7.4.0
+- name: postgres
+  repository: oci://ghcr.io/joeckr/charts
+  version: 0.1.0
+digest: sha256:a09715a1e1117c567bad2c403707c2ee36f8197861f5ba8e3493f0c5e69e453b
+generated: "2026-12-18T07:24:15.346727-05:00"
