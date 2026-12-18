@@ -146,7 +146,7 @@
         owner: root
         group: root
         mode: "0600"
-        content: "{{ helm_rendered.stdout }}\n"
+        content: "{{ helm_rendered.stdout | regex_replace('(?m)^kind: StatefulSet$', 'kind: Deployment') }}\n"
       no_log: true
       notify: Reload systemd and restart service
 
